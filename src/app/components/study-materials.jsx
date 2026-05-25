@@ -1,144 +1,143 @@
 import React, { useMemo, useState } from "react";
 import { useApp } from "../context/AppContext";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
-import { Button } from "./ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "./ui/card";
 import { Badge } from "./ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
-import { FileText, Video, BookOpen, ExternalLink, Building2 } from "lucide-react";
+import { BookOpen, ExternalLink } from "lucide-react";
+import { resolveMaterialUrl } from "../lib/materialUrl";
+
+const materialTypeIcons = {
+  pdf: "📄",
+  video: "🎥",
+  article: "📰",
+};
 
 export function StudyMaterials({ searchQuery = "" }) {
   const { studyMaterials } = useApp();
   const [selectedCompany, setSelectedCompany] = useState("all");
 
-  // Get unique companies
-  const companies = useMemo(() => ["all", ...new Set(studyMaterials.map((m) => m.company))], [studyMaterials]);
+  const companies = useMemo(
+    () => ["all", ...new Set(studyMaterials.map((m) => m.company).filter(Boolean))],
+    [studyMaterials],
+  );
 
-  // Filter materials
+  const normalizedSearch = searchQuery.trim().toLowerCase();
+
   const filteredMaterials = studyMaterials.filter((m) => {
-    const matchesSearch =
-      m.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      m.description.toLowerCase().includes(searchQuery.toLowerCase());
+    const description = m.description || "";
+    const haystack = [m.title, m.company, m.type, description]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    const matchesSearch = !normalizedSearch || haystack.includes(normalizedSearch);
     const matchesCompany = selectedCompany === "all" || m.company === selectedCompany;
     return matchesSearch && matchesCompany;
   });
 
-  const getTypeIcon = (type) => {
-    switch (type) {
-      case "pdf":
-        return <FileText className="h-5 w-5 text-red-500" />;
-      case "video":
-        return <Video className="h-5 w-5 text-blue-500" />;
-      case "article":
-        return <BookOpen className="h-5 w-5 text-green-500" />;
-      default:
-        return <FileText className="h-5 w-5" />;
-    }
-  };
-
-  const getTypeColor = (type) => {
-    switch (type) {
-      case "pdf":
-        return "bg-red-100 text-red-700";
-      case "video":
-        return "bg-blue-100 text-blue-700";
-      case "article":
-        return "bg-green-100 text-green-700";
-      default:
-        return "bg-gray-100 text-gray-700";
-    }
-  };
-
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8 fade-up">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-        <div>
-          <h1 className="section-title">Study Materials</h1>
-          <p className="section-subtitle">Company-specific resources to ace your interviews</p>
+    <div className="space-y-6 fade-up">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-lg bg-gradient-to-br from-blue-500/20 to-blue-600/20">
+              <BookOpen className="h-5 w-5 text-blue-600" />
+            </div>
+            <h2 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-blue-700 bg-clip-text text-transparent">
+              Study Materials
+            </h2>
+          </div>
+          <p className="text-sm text-slate-600 ml-11">
+            Practice PDFs, videos, and articles shared by your placement team
+          </p>
         </div>
       </div>
 
-      {/* Company Filter Tabs */}
-      <Tabs value={selectedCompany} onValueChange={setSelectedCompany} className="mb-6">
-        <TabsList className="flex-wrap h-auto gap-2">
-          {companies.map((company) => (
-            <TabsTrigger key={company} value={company} className="capitalize">
-              {company === "all" ? "All Companies" : company}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
+      {companies.length > 1 && (
+        <div className="flex flex-wrap gap-2">
+          {companies.map((company) => {
+            const isActive = selectedCompany === company;
+            return (
+              <button
+                key={company}
+                type="button"
+                onClick={() => setSelectedCompany(company)}
+                className={`rounded-lg px-4 py-2 text-sm font-semibold capitalize transition-all duration-300 ${
+                  isActive
+                    ? "bg-gradient-to-r from-blue-600 to-blue-700 text-white shadow-md hover:shadow-lg"
+                    : "border border-slate-200/80 bg-white text-slate-600 hover:border-blue-300/80 hover:text-blue-700"
+                }`}
+              >
+                {company === "all" ? "All Companies" : company}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
-      {/* Materials Grid */}
       {filteredMaterials.length === 0 ? (
-        <Card className="glass-panel">
-          <CardContent className="p-12 text-center">
-            <BookOpen className="h-16 w-16 mx-auto mb-4 text-gray-400" />
-            <h2 className="text-xl font-semibold mb-2">No Materials Found</h2>
-            <p className="text-gray-600">Try adjusting the top search bar or company filter.</p>
+        <Card className="border-dashed border-slate-300/80 bg-gradient-to-br from-slate-50/80 to-blue-50/40">
+          <CardContent className="flex flex-col items-center justify-center py-16">
+            <div className="rounded-2xl bg-gradient-to-br from-blue-100/40 to-blue-50 p-4 mb-4">
+              <BookOpen className="h-8 w-8 text-blue-500" />
+            </div>
+            <p className="text-lg font-semibold text-slate-900">
+              No study materials found
+            </p>
+            <p className="text-sm text-slate-600 mt-2">
+              Try adjusting your search or company filter
+            </p>
           </CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {filteredMaterials.map((material) => (
-            <Card key={material.id} className="hover-rise group">
-              <CardHeader>
-                <div className="flex items-start justify-between">
-                  <div className={`p-2 rounded-lg ${getTypeColor(material.type)}`}>
-                    {getTypeIcon(material.type)}
-                  </div>
-                  <Badge variant="outline" className="flex items-center gap-1">
-                    <Building2 className="h-3 w-3" />
-                    {material.company}
-                  </Badge>
-                </div>
-                <CardTitle className="text-lg mt-3 group-hover:text-blue-600 transition-colors">
+            <Card
+              key={material.id}
+              className="border-slate-200/80 shadow-lg hover:shadow-xl transition-all duration-300 overflow-hidden hover:border-blue-300/80"
+            >
+              <CardHeader className="pb-3 bg-gradient-to-r from-slate-50/80 to-blue-50/40 border-b border-slate-200/60">
+                <Badge className="w-fit bg-gradient-to-r from-blue-100 to-blue-50 text-blue-700 border border-blue-300/50 font-semibold">
+                  {materialTypeIcons[material.type] || "📄"}{" "}
+                  {(material.type || "pdf").toUpperCase()}
+                </Badge>
+
+                <CardTitle className="text-lg font-bold text-slate-900 mt-2">
                   {material.title}
                 </CardTitle>
-                <CardDescription>{material.description}</CardDescription>
+
+                <CardDescription className="text-sm font-medium text-slate-600">
+                  {material.company}
+                </CardDescription>
               </CardHeader>
-              <CardContent>
-                <div className="flex items-center justify-between">
-                  <Badge variant="secondary" className="capitalize">
-                    {material.type}
-                  </Badge>
-                  <Button variant="outline" size="sm" className="flex items-center gap-1">
-                    {/* here add link to that resource */}
+
+              <CardContent className="pt-4">
+                <p className="text-sm text-slate-600 mb-4">
+                  {material.description || "No description provided."}
+                </p>
+
+                {resolveMaterialUrl(material.url) ? (
+                  <a
+                    href={resolveMaterialUrl(material.url)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-blue-600 to-blue-700 text-white text-sm font-semibold hover:from-blue-700 hover:to-blue-800 transition-all shadow-md hover:shadow-lg"
+                  >
                     <ExternalLink className="h-4 w-4" />
-                    Open
-                  </Button>
-                </div>
+                    Open Resource
+                  </a>
+                ) : (
+                  <p className="text-xs text-slate-500">No file or URL attached</p>
+                )}
               </CardContent>
             </Card>
           ))}
         </div>
       )}
-
-      {/* Quick Links */}
-      <Card className="mt-8 glass-panel">
-        <CardHeader>
-          <CardTitle>Quick Resources</CardTitle>
-          <CardDescription>Popular external resources for placement preparation</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <Button variant="outline" className="h-auto py-4 flex flex-col items-center gap-2">
-              <span className="text-2xl">📚</span>
-              <span>GeeksforGeeks</span>
-              <span className="text-xs text-gray-500">DSA & Interview Prep</span>
-            </Button>
-            <Button variant="outline" className="h-auto py-4 flex flex-col items-center gap-2">
-              <span className="text-2xl">💻</span>
-              <span>LeetCode</span>
-              <span className="text-xs text-gray-500">Coding Practice</span>
-            </Button>
-            <Button variant="outline" className="h-auto py-4 flex flex-col items-center gap-2">
-              <span className="text-2xl">🎯</span>
-              <span>InterviewBit</span>
-              <span className="text-xs text-gray-500">Interview Questions</span>
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
     </div>
   );
 }

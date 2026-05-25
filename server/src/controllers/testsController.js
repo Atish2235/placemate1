@@ -41,6 +41,12 @@ export async function postTest(req, res, next) {
           throw new ApiError(400, "MCQ question must have correctAnswer");
         }
       }
+      if (q.type === "coding") {
+        const hasTestCases = q.testCases?.some((tc) => tc.output?.trim());
+        if (!hasTestCases && !q.correctAnswer?.trim()) {
+          throw new ApiError(400, "Coding question must include test cases or expected output");
+        }
+      }
     }
 
     const id = await createTest(body);

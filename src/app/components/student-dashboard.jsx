@@ -90,6 +90,10 @@ export function StudentDashboard() {
   const totalQuestions = userResults.reduce((sum, r) => sum + r.totalQuestions, 0);
   const averageScore = totalQuestions > 0 ? Math.round((totalScore / totalQuestions) * 100) : 0;
 
+  const completedTests = tests.filter((t) => completedTestIds.includes(t.id));
+  const aptitudeSolvedCount = completedTests.filter((t) => t.type === "aptitude").length;
+  const codingSolvedCount = completedTests.filter((t) => t.type === "coding").length;
+
   const navItems = useMemo(
     () => [
       { id: "dashboard", label: "Test Portal", icon: LayoutDashboard },
@@ -129,27 +133,28 @@ export function StudentDashboard() {
   }
 
   return (
-    <div className="app-shell flex">
+    <div className="app-shell flex min-h-screen bg-slate-50">
       {isSidebarOpen ? (
         <button
           type="button"
           aria-label="Close sidebar overlay"
-          className="fixed inset-0 z-30 bg-slate-950/25 lg:hidden"
+          className="fixed inset-0 z-30 bg-slate-950/40 backdrop-blur-[2px] lg:hidden"
+          onClick={() => setIsSidebarOpen(false)}
         />
       ) : null}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-slate-200/80 bg-white p-6 shadow-[0_24px_60px_-28px_rgba(15,23,42,0.45)] transition-transform duration-300 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-slate-200/60 bg-white/90 p-6 shadow-[0_24px_80px_-40px_rgba(15,23,42,0.55)] backdrop-blur-xl transition-transform duration-300 rounded-r-3xl ${
           isSidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
         <div className="mb-6 flex items-center justify-between lg:hidden">
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-xl bg-gradient-to-r from-blue-600 to-violet-600 text-white flex items-center justify-center">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-600 text-white shadow-[0_12px_24px_-12px_rgba(37,99,235,0.7)]">
               <Sparkles className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-lg font-bold tracking-tight">PlaceMate</p>
+              <p className="text-lg font-bold tracking-tight text-slate-900">PlaceMate</p>
               <p className="text-xs text-slate-500">Placement Suite</p>
             </div>
           </div>
@@ -158,15 +163,20 @@ export function StudentDashboard() {
           </Button>
         </div>
 
-        <div className="hidden lg:flex items-center gap-3 mb-8">
-          <div className="h-11 w-11 rounded-xl bg-gradient-to-r from-blue-600 to-violet-600 text-white flex items-center justify-center">
+        <div className="mb-8 hidden items-center gap-3 lg:flex">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-600 text-white shadow-[0_16px_32px_-14px_rgba(37,99,235,0.8)]">
             <Sparkles className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-2xl font-bold tracking-tight">PlaceMate</p>
+            <p className="text-2xl font-bold tracking-tight text-slate-900">PlaceMate</p>
             <p className="text-xs text-slate-500">Placement Suite</p>
           </div>
         </div>
+
+        <div className="mb-4 rounded-2xl border border-slate-200/70 bg-slate-50/60 p-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+          Main
+        </div>
+
         <nav className="space-y-2">
           {navItems.map((item) => {
             const Icon = item.icon;
@@ -174,23 +184,31 @@ export function StudentDashboard() {
             return (
               <button
                 key={item.id}
-                className={`w-full text-left px-4 py-3 rounded-xl flex items-center gap-3 transition ${
-                  active
-                    ? "bg-gradient-to-r from-blue-600 to-violet-600 text-white shadow-[0_14px_26px_-16px_rgba(45,68,195,0.95)]"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                }`}
                 onClick={() => handleNavSelect(item.id)}
+                className={`group w-full rounded-2xl px-4 py-3 text-left transition ${
+                  active
+                    ? "bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 text-white shadow-[0_16px_30px_-16px_rgba(37,99,235,0.9)]"
+                    : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
+                } flex items-center gap-3`}
               >
-                <Icon className="h-4 w-4" />
-                {item.label}
+                <span
+                  className={`flex h-9 w-9 items-center justify-center rounded-xl ${
+                    active ? "bg-white/15" : "bg-slate-100 group-hover:bg-white"
+                  }`}
+                >
+                  <Icon className={`h-4 w-4 ${active ? "text-white" : "text-slate-600"}`} />
+                </span>
+                <span className="font-semibold">{item.label}</span>
+                {active ? <span className="ml-auto h-2 w-2 rounded-full bg-white/80" /> : null}
               </button>
             );
           })}
         </nav>
-        <div className="mt-auto">
+
+        <div className="mt-auto pt-6">
           <Button
             variant="outline"
-            className="w-full"
+            className="w-full rounded-2xl border-slate-200/80 bg-white/70 text-slate-700 shadow-sm hover:bg-slate-100"
             onClick={() => {
               setIsSidebarOpen(false);
               logout();
@@ -202,61 +220,62 @@ export function StudentDashboard() {
       </aside>
 
       <div className={`flex-1 min-w-0 transition-all duration-300 ${isSidebarOpen ? "lg:ml-72" : ""}`}>
-        <header className="glass-panel sticky top-0 z-20 border-b border-white/60">
-          <div className="px-4 md:px-8 py-4 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div className="fade-up flex items-start gap-3">
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() => setIsSidebarOpen((open) => !open)}
-                className="shrink-0"
-                aria-label={isSidebarOpen ? "Hide side panel" : "Open side panel"}
-              >
-                <Menu className="h-4 w-4" />
-              </Button>
-              <div>
-                <h1 className="section-title">Welcome back, {user?.name}</h1>
-                <p className="section-subtitle">Ready to continue your placement preparation?</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3">
-              <div className="relative hidden md:block">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                <Input
-                  aria-label="Search"
-                  placeholder={searchPlaceholder}
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="h-11 w-80 rounded-2xl border border-slate-300/70 bg-white/90 pl-10 pr-4 text-sm text-slate-700 shadow-[0_10px_20px_-18px_rgba(15,23,42,0.8)]"
-                />
-              </div>
-              <div className="lg:hidden">
-                <Button variant="outline" onClick={logout}>
-                  <LogOut className="h-4 w-4 mr-2" /> Logout
+        <header className="sticky top-0 z-20 bg-slate-50/60 backdrop-blur-xl">
+          <div className="mx-4 mt-4 rounded-2xl border border-slate-200/70 bg-white/80 shadow-[0_12px_32px_-24px_rgba(15,23,42,0.55)] md:mx-8">
+            <div className="flex flex-col gap-4 px-5 py-5 md:flex-row md:items-center md:justify-between">
+              <div className="flex items-start gap-3">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => setIsSidebarOpen((open) => !open)}
+                  className="shrink-0 rounded-2xl border-slate-200/80 bg-white/80 shadow-sm"
+                  aria-label={isSidebarOpen ? "Hide side panel" : "Open side panel"}
+                >
+                  <Menu className="h-4 w-4" />
                 </Button>
+                <div>
+                  <h1 className="section-title text-slate-900">Welcome back, {user?.name}</h1>
+                  <p className="section-subtitle text-slate-600">
+                    Ready to continue your placement preparation?
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <div className="relative hidden md:block">
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <Input
+                    aria-label="Search"
+                    placeholder={searchPlaceholder}
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="h-11 w-80 rounded-2xl border border-slate-200/70 bg-white/90 pl-10 pr-4 text-sm text-slate-700 shadow-[0_12px_24px_-18px_rgba(15,23,42,0.7)]"
+                  />
+                </div>
+                <div className="lg:hidden">
+                  <Button variant="outline" className="rounded-2xl" onClick={logout}>
+                    <LogOut className="h-4 w-4 mr-2" /> Logout
+                  </Button>
+                </div>
               </div>
             </div>
-          </div>
-          <div className="lg:hidden overflow-x-auto px-4 md:px-8 pb-3">
-            <div className="flex items-center gap-2 min-w-max">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const active = activeView === item.id;
-                return (
+
+            <div className="overflow-x-auto px-5 pb-4 lg:hidden">
+              <div className="flex min-w-max items-center gap-2">
+                {navItems.map((item) => (
                   <button
                     key={item.id}
                     onClick={() => handleNavSelect(item.id)}
-                    className={`px-3 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 ${
-                      active
-                        ? "bg-gradient-to-r from-blue-600 to-violet-600 text-white"
-                        : "bg-white text-slate-600 border border-slate-200"
+                    className={`rounded-2xl px-4 py-2 text-sm font-semibold ${
+                      activeView === item.id
+                        ? "bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 text-white shadow-[0_10px_20px_-12px_rgba(37,99,235,0.9)]"
+                        : "border border-slate-200 bg-white text-slate-600"
                     }`}
                   >
-                    <Icon className="h-4 w-4" />
                     {item.label}
                   </button>
-                );
-              })}
+                ))}
+              </div>
             </div>
           </div>
         </header>
@@ -270,42 +289,42 @@ export function StudentDashboard() {
                     <div className="flex items-center justify-between">
                       <div>
                         <p className="text-blue-100">Aptitude Solved</p>
-                        <p className="text-3xl font-bold">{userResults.length}</p>
+                        <p className="text-3xl font-bold">{aptitudeSolvedCount}</p>
                       </div>
                       <CheckCircle2 className="h-12 w-12 text-blue-200" />
                     </div>
                   </CardContent>
                 </Card>
-                <Card className="hover-rise border-0 text-white bg-gradient-to-br from-emerald-500 to-teal-600">
+                <Card className="metric-card hover-rise border-0">
                   <CardContent className="p-6">
                     <div className="flex items-center justify-between">
                       <div>
-                        <p className="text-green-100">Average Score</p>
+                        <p className="text-blue-100">Average Score</p>
                         <p className="text-3xl font-bold">{averageScore}%</p>
                       </div>
-                      <BarChart3 className="h-12 w-12 text-green-200" />
+                      <BarChart3 className="h-12 w-12 text-blue-200" />
                     </div>
                   </CardContent>
                 </Card>
-                <Card className="hover-rise border-0 text-white bg-gradient-to-br from-violet-500 to-fuchsia-600">
+                <Card className="metric-card hover-rise border-0">
                   <CardContent className="p-6">
                     <div className="flex items-center justify-between">
                       <div>
-                        <p className="text-purple-100">Coding Solved</p>
-                        <p className="text-3xl font-bold">{availableTests.length}</p>
+                        <p className="text-blue-100">Coding Solved</p>
+                        <p className="text-3xl font-bold">{codingSolvedCount}</p>
                       </div>
-                      <Brain className="h-12 w-12 text-purple-200" />
+                      <Brain className="h-12 w-12 text-blue-200" />
                     </div>
                   </CardContent>
                 </Card>
-                <Card className="hover-rise border-0 text-white bg-gradient-to-br from-amber-500 to-orange-600">
+                <Card className="metric-card hover-rise border-0">
                   <CardContent className="p-6">
                     <div className="flex items-center justify-between">
                       <div>
-                        <p className="text-orange-100">Active Contests</p>
+                        <p className="text-blue-100">Active Contests</p>
                         <p className="text-3xl font-bold">{contests.length}</p>
                       </div>
-                      <Trophy className="h-12 w-12 text-orange-200" />
+                      <Trophy className="h-12 w-12 text-blue-200" />
                     </div>
                   </CardContent>
                 </Card>

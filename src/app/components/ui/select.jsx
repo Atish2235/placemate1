@@ -61,7 +61,7 @@ const SelectContent = React.forwardRef(({ className, children, ...props }, ref) 
       <div
         ref={ref}
         className={cn(
-          "absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-md border border-gray-200 bg-white py-1 shadow-lg",
+          "absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-md border border-gray-200 bg-white py-1 text-slate-900 shadow-lg",
           className
         )}
         {...props}
@@ -85,8 +85,8 @@ const SelectItem = React.forwardRef(({ className, children, value, ...props }, r
         setOpen(false);
       }}
       className={cn(
-        "relative flex cursor-pointer select-none items-center rounded-sm py-2 px-3 text-sm outline-none hover:bg-gray-100 focus:bg-gray-100",
-        isSelected && "bg-gray-100",
+        "relative flex cursor-pointer select-none items-center rounded-sm py-2 px-3 text-sm text-slate-900 outline-none hover:bg-gray-100 focus:bg-gray-100",
+        isSelected && "bg-gray-100 font-medium",
         className
       )}
       {...props}

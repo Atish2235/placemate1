@@ -19,9 +19,12 @@ import {
   AlertDialogTitle,
 } from "./ui/alert-dialog";
 import { Clock, ChevronLeft, ChevronRight, Flag, CheckCircle2, XCircle, Code, Brain } from "lucide-react";
+import { CodingWorkspace } from "./coding-workspace";
+import { getEffectiveTestCases } from "../lib/codeLanguages";
+import { apiRequest } from "../lib/apiClient";
 
 export function TestInterface({ testId, onComplete }) {
-  const { user, tests, submitTestResult } = useApp();
+  const { user, tests, submitTestResult, token } = useApp();
   const test = tests.find((t) => t.id === testId);
 
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
@@ -31,6 +34,7 @@ export function TestInterface({ testId, onComplete }) {
   const [showSubmitDialog, setShowSubmitDialog] = useState(false);
   const [showResultDialog, setShowResultDialog] = useState(false);
   const [result, setResult] = useState(null);
+  const [languageByQuestion, setLanguageByQuestion] = useState({});
 
   const totalQuestions = test?.questions?.length || 0;
   const answeredCount = useMemo(() => Object.keys(answers).length, [answers]);
@@ -84,26 +88,49 @@ export function TestInterface({ testId, onComplete }) {
     setCurrentQuestionIndex(index);
   };
 
+  const gradeCodingQuestion = async (question, userCode) => {
+    const testCases = getEffectiveTestCases(question);
+    if (!userCode?.trim()) return false;
+    if (!testCases.length) return userCode.trim().length > 10;
+
+    try {
+      const data = await apiRequest("/api/code/run-tests", {
+        method: "POST",
+        token,
+        body: {
+          language: languageByQuestion[question.id] || "python",
+          sourceCode: userCode,
+          testCases,
+        },
+      });
+      return data.passed === data.total;
+    } catch {
+      return userCode.trim().length > 10;
+    }
+  };
+
   const handleSubmit = async () => {
     let score = 0;
-    const answerDetails = test.questions.map((q) => {
+    const answerDetails = [];
+
+    for (const q of test.questions) {
       const userAnswer = answers[q.id] || "";
       let isCorrect = false;
 
       if (q.type === "mcq" && q.correctAnswer) {
         isCorrect = userAnswer === q.correctAnswer;
       } else if (q.type === "coding") {
-        isCorrect = userAnswer.trim().length > 10;
+        isCorrect = await gradeCodingQuestion(q, userAnswer);
       }
 
       if (isCorrect) score++;
 
-      return {
+      answerDetails.push({
         questionId: q.id,
         answer: userAnswer,
         isCorrect,
-      };
-    });
+      });
+    }
 
     const percentage = Math.round((score / totalQuestions) * 100);
     setResult({ score, total: totalQuestions, percentage });
@@ -117,11 +144,18 @@ export function TestInterface({ testId, onComplete }) {
         totalQuestions,
         answers: answerDetails,
       });
-    } catch {
+    } catch (err) {
+      console.error("Failed to save test result:", err);
     }
 
     setShowSubmitDialog(false);
     setShowResultDialog(true);
+  };
+
+  const showCodingWorkspace = currentQuestion?.type === "coding";
+
+  const handleLanguageChange = (questionId, languageId) => {
+    setLanguageByQuestion((prev) => ({ ...prev, [questionId]: languageId }));
   };
 
   if (showResultDialog && result) {
@@ -167,6 +201,58 @@ export function TestInterface({ testId, onComplete }) {
             </Button>
           </CardContent>
         </Card>
+      </div>
+    );
+  }
+
+  if (showCodingWorkspace) {
+    return (
+      <div className="app-shell min-h-screen bg-slate-950">
+        <CodingWorkspace
+          test={test}
+          currentQuestion={currentQuestion}
+          currentQuestionIndex={currentQuestionIndex}
+          totalQuestions={totalQuestions}
+          answers={answers}
+          onCodeChange={handleAnswer}
+          languageByQuestion={languageByQuestion}
+          onLanguageChange={handleLanguageChange}
+          flaggedQuestions={flaggedQuestions}
+          onToggleFlag={toggleFlag}
+          onGoToQuestion={goToQuestion}
+          timeLeft={timeLeft}
+          formatTime={formatTime}
+          onSubmit={() => setShowSubmitDialog(true)}
+          answeredCount={answeredCount}
+        />
+
+        <AlertDialog open={showSubmitDialog} onOpenChange={setShowSubmitDialog}>
+          <AlertDialogContent className="glass-panel border border-white/70">
+            <AlertDialogHeader>
+              <AlertDialogTitle>Submit Test?</AlertDialogTitle>
+              <AlertDialogDescription>
+                <span className="block">
+                  You have answered{" "}
+                  <span className="font-semibold text-slate-800">{answeredCount}</span> out of{" "}
+                  <span className="font-semibold text-slate-800">{totalQuestions}</span> questions.
+                </span>
+                <span className="block mt-2 text-xs text-slate-500">
+                  Time remaining:{" "}
+                  <span className="font-mono font-semibold">{formatTime(timeLeft)}</span>
+                </span>
+                {answeredCount < totalQuestions && (
+                  <span className="text-amber-700 block mt-3 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2">
+                    Warning: {totalQuestions - answeredCount} questions are still unanswered!
+                  </span>
+                )}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Continue Test</AlertDialogCancel>
+              <AlertDialogAction onClick={handleSubmit}>Submit</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     );
   }

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState } from "react";
 import { useEffect } from "react";
-import { apiRequest } from "../lib/apiClient";
+import { apiRequest, apiUpload } from "../lib/apiClient";
 
 const AppContext = createContext(null);
 
@@ -109,10 +109,16 @@ export function AppProvider({ children }) {
 
   const register = async (name, email, password, role) => {
     try {
-      await apiRequest("/api/auth/register", {
+      const data = await apiRequest("/api/auth/register", {
         method: "POST",
         body: { name, email, password, role },
       });
+      if (data.token && data.user) {
+        localStorage.setItem(tokenKey, data.token);
+        setToken(data.token);
+        setUser(data.user);
+        await loadAll(data.token, data.user.role === "admin");
+      }
       return true;
     } catch {
       return false;
@@ -133,7 +139,10 @@ export function AppProvider({ children }) {
   };
 
   const submitTestResult = async (result) => {
-    if (!token) return;
+    if (!token) throw new Error("Not authenticated");
+    if (!result.totalQuestions || result.totalQuestions < 1) {
+      throw new Error("Test has no questions");
+    }
 
     await apiRequest("/api/results", {
       method: "POST",
@@ -181,17 +190,30 @@ export function AppProvider({ children }) {
   const addStudyMaterial = async (material) => {
     if (!token) return;
 
-    await apiRequest("/api/materials", {
-      method: "POST",
-      token,
-      body: {
-        title: material.title,
-        company: material.company,
-        type: material.type,
-        url: material.url,
-        description: material.description,
-      },
-    });
+    if (material.file) {
+      const formData = new FormData();
+      formData.append("title", material.title);
+      formData.append("company", material.company);
+      formData.append("type", material.type);
+      formData.append("description", material.description || "");
+      if (material.url?.trim()) {
+        formData.append("url", material.url.trim());
+      }
+      formData.append("file", material.file);
+      await apiUpload("/api/materials", { method: "POST", token, formData });
+    } else {
+      await apiRequest("/api/materials", {
+        method: "POST",
+        token,
+        body: {
+          title: material.title,
+          company: material.company,
+          type: material.type,
+          url: material.url,
+          description: material.description,
+        },
+      });
+    }
 
     await loadMaterials(token);
   };
@@ -265,6 +287,7 @@ export function AppProvider({ children }) {
   return (
     <AppContext.Provider value={{
       isInitializing,
+      token,
       user,
       login,
       logout,

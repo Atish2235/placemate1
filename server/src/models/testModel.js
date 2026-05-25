@@ -85,7 +85,7 @@ export async function createTest({ title, description, type, duration, company, 
           q.text,
           q.type,
           q.type === "mcq" ? JSON.stringify(q.options || []) : null,
-          q.type === "mcq" ? (q.correctAnswer || "") : null,
+          q.correctAnswer || "",
           q.type === "coding" && q.testCases ? JSON.stringify(q.testCases) : null,
         ],
       );

@@ -19,3 +19,25 @@ export async function apiRequest(path, { method = "GET", body, token } = {}) {
 
   return data;
 }
+
+export async function apiUpload(path, { method = "POST", formData, token } = {}) {
+  const headers = {};
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const res = await fetch(path, {
+    method,
+    headers,
+    body: formData,
+  });
+
+  const data = await res.json().catch(() => ({}));
+
+  if (!res.ok) {
+    const message = data?.error || `Request failed (${res.status})`;
+    throw new Error(message);
+  }
+
+  return data;
+}

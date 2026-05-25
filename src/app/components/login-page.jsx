@@ -48,7 +48,7 @@ export function LoginPage() {
     }
     const ok = await register(registerName, registerEmail, registerPassword, registerRole);
     if (ok) {
-      setSuccess("Registration successful! Please login.");
+      setSuccess("Registration successful! You are now signed in.");
       setIsLogin(true);
       setRegisterName("");
       setRegisterEmail("");

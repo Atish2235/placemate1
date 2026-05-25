@@ -1,9 +1,15 @@
-import React, { useMemo, useState } from "react";
+import React, { Suspense, lazy, useMemo, useState } from "react";
 import { useApp } from "../context/AppContext";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
-import { Tabs, TabsContent } from "./ui/tabs";
+import { Tabs } from "./ui/tabs";
+
+import TestManagement from "./admin/TestManagement";
+import StudyMaterialManagement from "./admin/StudyMaterialManagement";
+import ContestManagement from "./admin/ContestManagement";
+import StudentResultManagement from "./admin/StudentResultManagement";
+
 import { Badge } from "./ui/badge";
 import { Label } from "./ui/label";
 import { Textarea } from "./ui/textarea";
@@ -34,7 +40,12 @@ import {
   Trash2,
   Users,
   X,
+  MessageSquare,
 } from "lucide-react";
+
+const AlumniGuidance = lazy(() =>
+  import("./alumni-guidance").then((m) => ({ default: m.AlumniGuidance })),
+);
 
 function initials(name) {
   if (!name) return "?";
@@ -104,6 +115,7 @@ export function AdminDashboard() {
     type: "pdf",
     url: "",
     description: "",
+    file: null,
   });
 
   const [contestForm, setContestForm] = useState({
@@ -122,59 +134,65 @@ export function AdminDashboard() {
   const normalizedSearch = searchQuery.trim().toLowerCase();
   const filteredTests = normalizedSearch
     ? tests.filter((test) =>
-        [test.title, test.description, test.company, test.type]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase()
-          .includes(normalizedSearch),
-      )
+      [test.title, test.description, test.company, test.type]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .includes(normalizedSearch),
+    )
     : tests;
 
   const filteredMaterials = normalizedSearch
     ? studyMaterials.filter((material) =>
-        [material.title, material.company, material.type, material.description]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase()
-          .includes(normalizedSearch),
-      )
+      [material.title, material.company, material.type, material.description]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .includes(normalizedSearch),
+    )
     : studyMaterials;
 
   const filteredContests = normalizedSearch
     ? contests.filter((contest) =>
-        [contest.title, contest.description, contest.startDate, contest.endDate]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase()
-          .includes(normalizedSearch),
-      )
+      [contest.title, contest.description, contest.startDate, contest.endDate]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .includes(normalizedSearch),
+    )
     : contests;
 
   const filteredResultTests = normalizedSearch
     ? tests.filter((test) =>
-        [test.title, test.description, test.company, test.type]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase()
-          .includes(normalizedSearch),
-      )
+      [test.title, test.description, test.company, test.type]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .includes(normalizedSearch),
+    )
     : tests;
 
   const searchPlaceholder =
     activeView === "materials"
       ? "Search materials..."
       : activeView === "contests"
-      ? "Search contests..."
-      : activeView === "results"
-      ? "Search test results..."
-      : "Search tests...";
+        ? "Search contests..."
+        : activeView === "results"
+          ? "Search test results..."
+          : activeView === "feedback"
+            ? "Search student feedback..."
+            : "Search tests...";
 
-  const navItems = [
-    { id: "tests", label: "Manage Tests", icon: LayoutDashboard },
-    { id: "materials", label: "Study Materials", icon: BookOpen },
-    { id: "contests", label: "Contests", icon: Trophy },
-    { id: "results", label: "Student Results", icon: FileText },
-  ];
+  const navItems = useMemo(
+    () => [
+      { id: "tests", label: "Manage Tests", icon: LayoutDashboard },
+      { id: "materials", label: "Study Materials", icon: BookOpen },
+      { id: "contests", label: "Contests", icon: Trophy },
+      { id: "results", label: "Student Results", icon: FileText },
+      { id: "feedback", label: "Student Feedback", icon: MessageSquare },
+    ],
+    [],
+  );
 
   const addQuestion = () => {
     setQuestions((current) => [
@@ -192,7 +210,11 @@ export function AdminDashboard() {
   const updateQuestion = (index, field, value) => {
     setQuestions((current) => {
       const next = [...current];
-      next[index] = { ...next[index], [field]: value };
+      const updated = { ...next[index], [field]: value };
+      if (field === "type" && value === "coding" && !updated.testCases?.length) {
+        updated.testCases = [{ input: "", output: "" }];
+      }
+      next[index] = updated;
       return next;
     });
   };
@@ -217,6 +239,7 @@ export function AdminDashboard() {
 
   const handleCreateMaterial = async () => {
     if (!materialForm.title.trim() || !materialForm.company.trim()) return;
+    if (!materialForm.url.trim() && !materialForm.file) return;
     await addStudyMaterial(materialForm);
     setMaterialForm({
       title: "",
@@ -224,6 +247,7 @@ export function AdminDashboard() {
       type: "pdf",
       url: "",
       description: "",
+      file: null,
     });
     setIsMaterialDialogOpen(false);
   };
@@ -258,33 +282,33 @@ export function AdminDashboard() {
 
   const selectedStudentResults = selectedStudent
     ? allTestResults
-        .filter((result) => result.userId === selectedStudent.id)
-        .slice()
-        .sort((a, b) => new Date(b.completedAt) - new Date(a.completedAt))
+      .filter((result) => result.userId === selectedStudent.id)
+      .slice()
+      .sort((a, b) => new Date(b.completedAt) - new Date(a.completedAt))
     : [];
 
   return (
-    <div className="app-shell flex">
+    <div className="app-shell flex min-h-screen bg-slate-50">
       {isSidebarOpen ? (
         <button
           type="button"
           aria-label="Close sidebar overlay"
-          className="fixed inset-0 z-30 bg-slate-950/25 lg:hidden"
+          className="fixed inset-0 z-30 bg-slate-950/40 backdrop-blur-[2px] lg:hidden"
+          onClick={() => setIsSidebarOpen(false)}
         />
       ) : null}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-slate-200/80 bg-white p-6 shadow-[0_24px_60px_-28px_rgba(15,23,42,0.45)] transition-transform duration-300 ${
-          isSidebarOpen ? "translate-x-0" : "-translate-x-full"
-        }`}
+        className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-slate-200/60 bg-white/90 p-6 shadow-[0_24px_80px_-40px_rgba(15,23,42,0.55)] backdrop-blur-xl transition-transform duration-300 rounded-r-3xl ${isSidebarOpen ? "translate-x-0" : "-translate-x-full"
+          }`}
       >
         <div className="mb-6 flex items-center justify-between lg:hidden">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-r from-blue-600 to-violet-600 text-white">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-600 text-white shadow-[0_12px_24px_-12px_rgba(37,99,235,0.7)]">
               <Sparkles className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-lg font-bold tracking-tight">Admin Dashboard</p>
+              <p className="text-lg font-bold tracking-tight text-slate-900">Admin Dashboard</p>
               <p className="text-xs text-slate-500">Control Center</p>
             </div>
           </div>
@@ -294,13 +318,17 @@ export function AdminDashboard() {
         </div>
 
         <div className="mb-8 hidden items-center gap-3 lg:flex">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-r from-blue-600 to-violet-600 text-white">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-600 text-white shadow-[0_16px_32px_-14px_rgba(37,99,235,0.8)]">
             <Sparkles className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-2xl font-bold tracking-tight">Admin Dashboard</p>
+            <p className="text-2xl font-bold tracking-tight text-slate-900">Admin Dashboard</p>
             <p className="text-xs text-slate-500">Control Center</p>
           </div>
+        </div>
+
+        <div className="mb-4 rounded-2xl border border-slate-200/70 bg-slate-50/60 p-3 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+          Main
         </div>
 
         <nav className="space-y-2">
@@ -311,23 +339,30 @@ export function AdminDashboard() {
               <button
                 key={item.id}
                 onClick={() => setActiveView(item.id)}
-                className={`w-full rounded-xl px-4 py-3 text-left transition ${
+                className={`group w-full rounded-2xl px-4 py-3 text-left transition ${
                   active
-                    ? "bg-gradient-to-r from-blue-600 to-violet-600 text-white shadow-[0_14px_26px_-16px_rgba(45,68,195,0.95)]"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                    ? "bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 text-white shadow-[0_16px_30px_-16px_rgba(37,99,235,0.9)]"
+                    : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
                 } flex items-center gap-3`}
               >
-                <Icon className="h-4 w-4" />
-                {item.label}
+                <span
+                  className={`flex h-9 w-9 items-center justify-center rounded-xl ${
+                    active ? "bg-white/15" : "bg-slate-100 group-hover:bg-white"
+                  }`}
+                >
+                  <Icon className={`h-4 w-4 ${active ? "text-white" : "text-slate-600"}`} />
+                </span>
+                <span className="font-semibold">{item.label}</span>
+                {active ? <span className="ml-auto h-2 w-2 rounded-full bg-white/80" /> : null}
               </button>
             );
           })}
         </nav>
 
-        <div className="mt-auto">
+        <div className="mt-auto pt-6">
           <Button
             variant="outline"
-            className="w-full"
+            className="w-full rounded-2xl border-slate-200/80 bg-white/70 text-slate-700 shadow-sm hover:bg-slate-100"
             onClick={() => {
               setIsSidebarOpen(false);
               logout();
@@ -340,59 +375,63 @@ export function AdminDashboard() {
       </aside>
 
       <div className={`min-w-0 flex-1 transition-all duration-300 ${isSidebarOpen ? "lg:ml-72" : ""}`}>
-        <header className="glass-panel sticky top-0 z-20 border-b border-white/60">
-          <div className="flex flex-col gap-4 px-4 py-4 md:flex-row md:items-center md:justify-between md:px-8">
-            <div className="flex items-start gap-3">
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() => setIsSidebarOpen((open) => !open)}
-                className="shrink-0"
-                aria-label={isSidebarOpen ? "Hide side panel" : "Open side panel"}
-              >
-                <Menu className="h-4 w-4" />
-              </Button>
-              <div>
-                <h1 className="section-title">{user?.name}</h1>
-                <p className="section-subtitle">Welcome, build tests and manage placement prep.</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <div className="relative hidden md:block">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <Input
-                  aria-label="Search"
-                  placeholder={searchPlaceholder}
-                  value={searchQuery}
-                  onChange={(event) => setSearchQuery(event.target.value)}
-                  className="h-11 w-80 rounded-2xl border border-slate-300/70 bg-white/90 pl-10 pr-4 text-sm text-slate-700 shadow-[0_10px_20px_-18px_rgba(15,23,42,0.8)]"
-                />
-              </div>
-              <div className="lg:hidden">
-                <Button variant="outline" onClick={logout}>
-                  <LogOut className="mr-2 h-4 w-4" />
-                  Logout
-                </Button>
-              </div>
-            </div>
-          </div>
-
-          <div className="overflow-x-auto px-4 pb-3 md:px-8 lg:hidden">
-            <div className="flex min-w-max items-center gap-2">
-              {navItems.map((item) => (
-                <button
-                  key={item.id}
-                  onClick={() => setActiveView(item.id)}
-                  className={`rounded-xl px-3 py-2 text-sm font-semibold ${
-                    activeView === item.id
-                      ? "bg-gradient-to-r from-blue-600 to-violet-600 text-white"
-                      : "border border-slate-200 bg-white text-slate-600"
-                  }`}
+        <header className="sticky top-0 z-20 bg-slate-50/60 backdrop-blur-xl">
+          <div className="mx-4 mt-4 rounded-2xl border border-slate-200/70 bg-white/80 shadow-[0_12px_32px_-24px_rgba(15,23,42,0.55)] md:mx-8">
+            <div className="flex flex-col gap-4 px-5 py-5 md:flex-row md:items-center md:justify-between">
+              <div className="flex items-start gap-3">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => setIsSidebarOpen((open) => !open)}
+                  className="shrink-0 rounded-2xl border-slate-200/80 bg-white/80 shadow-sm"
+                  aria-label={isSidebarOpen ? "Hide side panel" : "Open side panel"}
                 >
-                  {item.label.replace("Manage ", "")}
-                </button>
-              ))}
+                  <Menu className="h-4 w-4" />
+                </Button>
+                <div>
+                  <h1 className="section-title text-slate-900">{user?.name}</h1>
+                  <p className="section-subtitle text-slate-600">
+                    Welcome, build tests and manage placement prep.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <div className="relative hidden md:block">
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <Input
+                    aria-label="Search"
+                    placeholder={searchPlaceholder}
+                    value={searchQuery}
+                    onChange={(event) => setSearchQuery(event.target.value)}
+                    className="h-11 w-80 rounded-2xl border border-slate-200/70 bg-white/90 pl-10 pr-4 text-sm text-slate-700 shadow-[0_12px_24px_-18px_rgba(15,23,42,0.7)]"
+                  />
+                </div>
+                <div className="lg:hidden">
+                  <Button variant="outline" className="rounded-2xl" onClick={logout}>
+                    <LogOut className="mr-2 h-4 w-4" />
+                    Logout
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto px-5 pb-4 lg:hidden">
+              <div className="flex min-w-max items-center gap-2">
+                {navItems.map((item) => (
+                  <button
+                    key={item.id}
+                    onClick={() => setActiveView(item.id)}
+                    className={`rounded-2xl px-4 py-2 text-sm font-semibold ${
+                      activeView === item.id
+                        ? "bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 text-white shadow-[0_10px_20px_-12px_rgba(37,99,235,0.9)]"
+                        : "border border-slate-200 bg-white text-slate-600"
+                    }`}
+                  >
+                    {item.label.replace("Manage ", "")}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </header>
@@ -456,698 +495,60 @@ export function AdminDashboard() {
             </Card>
           </div>
 
-          <Tabs value={activeView} className="space-y-6">
-            <TabsContent value="tests" className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="text-xl font-semibold">Manage Tests</h2>
-                  <p className="text-sm text-slate-600">Create, review, and remove placement tests.</p>
-                </div>
-                <Dialog open={isTestDialogOpen} onOpenChange={setIsTestDialogOpen}>
-                  <DialogTrigger asChild>
-                    <Button className="flex items-center gap-2">
-                      <Plus className="h-4 w-4" />
-                      Create Test
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent className="max-w-3xl">
-                    <DialogHeader>
-                      <DialogTitle>Create Test</DialogTitle>
-                      <DialogDescription>Build a new aptitude or coding assessment.</DialogDescription>
-                    </DialogHeader>
-                    <div className="space-y-5 pt-4">
-                      <div className="grid gap-4 md:grid-cols-2">
-                        <div className="space-y-2">
-                          <Label>Title</Label>
-                          <Input
-                            value={testForm.title}
-                            onChange={(event) => setTestForm((current) => ({ ...current, title: event.target.value }))}
-                            placeholder="Test title"
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <Label>Company</Label>
-                          <Input
-                            value={testForm.company}
-                            onChange={(event) => setTestForm((current) => ({ ...current, company: event.target.value }))}
-                            placeholder="Company name"
-                          />
-                        </div>
-                      </div>
+          {activeView === "feedback" ? (
+            <Suspense fallback={<div className="p-4">Loading feedback…</div>}>
+              <AlumniGuidance searchQuery={searchQuery} />
+            </Suspense>
+          ) : (
+            <Tabs value={activeView} className="space-y-6">
+              <TestManagement
+                filteredTests={filteredTests}
+                isTestDialogOpen={isTestDialogOpen}
+                setIsTestDialogOpen={setIsTestDialogOpen}
+                testForm={testForm}
+                setTestForm={setTestForm}
+                questions={questions}
+                addQuestion={addQuestion}
+                updateQuestion={updateQuestion}
+                removeQuestion={removeQuestion}
+                handleCreateTest={handleCreateTest}
+                deleteTest={deleteTest}
+              />
 
-                      <div className="space-y-2">
-                        <Label>Description</Label>
-                        <Textarea
-                          value={testForm.description}
-                          onChange={(event) =>
-                            setTestForm((current) => ({ ...current, description: event.target.value }))
-                          }
-                          placeholder="What does this test cover?"
-                        />
-                      </div>
+              <StudyMaterialManagement
+                filteredMaterials={filteredMaterials}
+                isMaterialDialogOpen={isMaterialDialogOpen}
+                setIsMaterialDialogOpen={setIsMaterialDialogOpen}
+                materialForm={materialForm}
+                setMaterialForm={setMaterialForm}
+                handleCreateMaterial={handleCreateMaterial}
+                deleteStudyMaterial={deleteStudyMaterial}
+              />
 
-                      <div className="grid gap-4 md:grid-cols-2">
-                        <div className="space-y-2">
-                          <Label>Type</Label>
-                          <Select
-                            value={testForm.type}
-                            onValueChange={(value) => setTestForm((current) => ({ ...current, type: value }))}
-                          >
-                            <SelectTrigger>
-                              <SelectValue placeholder="Choose test type" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="aptitude">Aptitude</SelectItem>
-                              <SelectItem value="technical">Technical</SelectItem>
-                              <SelectItem value="coding">Coding</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
-                        <div className="space-y-2">
-                          <Label>Duration (minutes)</Label>
-                          <Input
-                            type="number"
-                            value={testForm.duration}
-                            onChange={(event) =>
-                              setTestForm((current) => ({
-                                ...current,
-                                duration: Number(event.target.value) || 0,
-                              }))
-                            }
-                          />
-                        </div>
-                      </div>
+              <ContestManagement
+                filteredContests={filteredContests}
+                tests={tests}
+                contestForm={contestForm}
+                setContestForm={setContestForm}
+                isContestDialogOpen={isContestDialogOpen}
+                setIsContestDialogOpen={setIsContestDialogOpen}
+                toggleContestTest={toggleContestTest}
+                handleCreateContest={handleCreateContest}
+              />
 
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between">
-                          <div>
-                            <Label>Questions</Label>
-                            <p className="text-xs text-slate-500">Add at least one question before saving.</p>
-                          </div>
-                          <Button type="button" variant="outline" onClick={addQuestion}>
-                            <Plus className="mr-2 h-4 w-4" />
-                            Add Question
-                          </Button>
-                        </div>
-
-                        <div className="space-y-4">
-                          {questions.map((question, index) => (
-                            <Card key={question.id} className="border border-slate-200/80">
-                              <CardContent className="space-y-4 p-4">
-                                <div className="flex items-center justify-between">
-                                  <p className="text-sm font-semibold text-slate-900">Question {index + 1}</p>
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    className="text-rose-600"
-                                    onClick={() => removeQuestion(index)}
-                                  >
-                                    <Trash2 className="h-4 w-4" />
-                                  </Button>
-                                </div>
-
-                                <div className="space-y-2">
-                                  <Label>Question Text</Label>
-                                  <Textarea
-                                    value={question.text}
-                                    onChange={(event) => updateQuestion(index, "text", event.target.value)}
-                                    placeholder="Enter the question"
-                                  />
-                                </div>
-
-                                <div className="space-y-2">
-                                  <Label>Question Type</Label>
-                                  <Select
-                                    value={question.type}
-                                    onValueChange={(value) => updateQuestion(index, "type", value)}
-                                  >
-                                    <SelectTrigger>
-                                      <SelectValue placeholder="Choose question type" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      <SelectItem value="mcq">Multiple Choice</SelectItem>
-                                      <SelectItem value="coding">Coding</SelectItem>
-                                    </SelectContent>
-                                  </Select>
-                                </div>
-
-                                {question.type === "mcq" ? (
-                                  <div className="space-y-3">
-                                    <Label>Options</Label>
-                                    {question.options?.map((option, optionIndex) => (
-                                      <Input
-                                        key={`${question.id}-${optionIndex}`}
-                                        value={option}
-                                        onChange={(event) => {
-                                          const nextOptions = [...(question.options || [])];
-                                          nextOptions[optionIndex] = event.target.value;
-                                          updateQuestion(index, "options", nextOptions);
-                                        }}
-                                        placeholder={`Option ${optionIndex + 1}`}
-                                      />
-                                    ))}
-                                    <Input
-                                      value={question.correctAnswer}
-                                      onChange={(event) => updateQuestion(index, "correctAnswer", event.target.value)}
-                                      placeholder="Correct Answer"
-                                      className="border-green-300"
-                                    />
-                                  </div>
-                                ) : (
-                                  <div className="space-y-2">
-                                    <Label>Expected Answer</Label>
-                                    <Textarea
-                                      value={question.correctAnswer}
-                                      onChange={(event) => updateQuestion(index, "correctAnswer", event.target.value)}
-                                      placeholder="Reference solution or expected output"
-                                    />
-                                  </div>
-                                )}
-                              </CardContent>
-                            </Card>
-                          ))}
-                        </div>
-                      </div>
-
-                      <Button onClick={handleCreateTest} className="w-full">
-                        Create Test
-                      </Button>
-                    </div>
-                  </DialogContent>
-                </Dialog>
-              </div>
-
-              {filteredTests.length === 0 ? (
-                <EmptyState title="No tests found" description="Create a test or change your search keyword." />
-              ) : (
-                <Card className="overflow-hidden">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Title</TableHead>
-                        <TableHead>Company</TableHead>
-                        <TableHead>Type</TableHead>
-                        <TableHead>Duration</TableHead>
-                        <TableHead>Questions</TableHead>
-                        <TableHead>Actions</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {filteredTests.map((test) => (
-                        <TableRow key={test.id}>
-                          <TableCell className="font-medium">{test.title}</TableCell>
-                          <TableCell>{test.company || "-"}</TableCell>
-                          <TableCell>
-                            <Badge variant={test.type === "coding" ? "default" : test.type === "aptitude" ? "secondary" : "outline"}>
-                              {test.type}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>{test.duration} min</TableCell>
-                          <TableCell>{test.questions?.length ?? 0}</TableCell>
-                          <TableCell>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="text-rose-600"
-                              onClick={async () => {
-                                try {
-                                  await deleteTest(test.id);
-                                } catch {}
-                              }}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </Card>
-              )}
-            </TabsContent>
-
-            <TabsContent value="materials" className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="text-xl font-semibold">Study Materials</h2>
-                  <p className="text-sm text-slate-600">Curate practice PDFs, videos, and articles.</p>
-                </div>
-                <Dialog open={isMaterialDialogOpen} onOpenChange={setIsMaterialDialogOpen}>
-                  <DialogTrigger asChild>
-                    <Button className="flex items-center gap-2">
-                      <Plus className="h-4 w-4" />
-                      Add Material
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent>
-                    <DialogHeader>
-                      <DialogTitle>Add Study Material</DialogTitle>
-                      <DialogDescription>Upload a learning resource for students.</DialogDescription>
-                    </DialogHeader>
-                    <div className="space-y-4 pt-4">
-                      <div className="space-y-2">
-                        <Label>Title</Label>
-                        <Input
-                          value={materialForm.title}
-                          onChange={(event) =>
-                            setMaterialForm((current) => ({ ...current, title: event.target.value }))
-                          }
-                          placeholder="Material title"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label>Company</Label>
-                        <Input
-                          value={materialForm.company}
-                          onChange={(event) =>
-                            setMaterialForm((current) => ({ ...current, company: event.target.value }))
-                          }
-                          placeholder="Company name"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label>Type</Label>
-                        <Select
-                          value={materialForm.type}
-                          onValueChange={(value) => setMaterialForm((current) => ({ ...current, type: value }))}
-                        >
-                          <SelectTrigger>
-                            <SelectValue placeholder="Choose material type" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="pdf">PDF</SelectItem>
-                            <SelectItem value="video">Video</SelectItem>
-                            <SelectItem value="article">Article</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="space-y-2">
-                        <Label>URL</Label>
-                        <Input
-                          value={materialForm.url}
-                          onChange={(event) =>
-                            setMaterialForm((current) => ({ ...current, url: event.target.value }))
-                          }
-                          placeholder="Resource URL"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label>Description</Label>
-                        <Textarea
-                          value={materialForm.description}
-                          onChange={(event) =>
-                            setMaterialForm((current) => ({ ...current, description: event.target.value }))
-                          }
-                          placeholder="Description"
-                        />
-                      </div>
-                      <Button onClick={handleCreateMaterial} className="w-full">
-                        Add Material
-                      </Button>
-                    </div>
-                  </DialogContent>
-                </Dialog>
-              </div>
-
-              {filteredMaterials.length === 0 ? (
-                <EmptyState title="No study materials found" description="Add a resource or adjust your search." />
-              ) : (
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                  {filteredMaterials.map((material) => (
-                    <Card key={material.id} className="hover-rise">
-                      <CardHeader className="pb-2">
-                        <div className="flex items-start justify-between gap-3">
-                          <Badge>{material.type}</Badge>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="text-rose-600"
-                            onClick={() => deleteStudyMaterial(material.id)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                        <CardTitle className="text-lg">{material.title}</CardTitle>
-                        <CardDescription>{material.company}</CardDescription>
-                      </CardHeader>
-                      <CardContent>
-                        <p className="text-sm text-slate-600">{material.description}</p>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              )}
-            </TabsContent>
-
-            <TabsContent value="contests" className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="text-xl font-semibold">Contests</h2>
-                  <p className="text-sm text-slate-600">Launch events that bundle tests into practice challenges.</p>
-                </div>
-                <Dialog open={isContestDialogOpen} onOpenChange={setIsContestDialogOpen}>
-                  <DialogTrigger asChild>
-                    <Button className="flex items-center gap-2">
-                      <Plus className="h-4 w-4" />
-                      Create Contest
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent className="max-w-2xl">
-                    <DialogHeader>
-                      <DialogTitle>Create Contest</DialogTitle>
-                      <DialogDescription>Set dates and choose which tests are included.</DialogDescription>
-                    </DialogHeader>
-                    <div className="space-y-4 pt-4">
-                      <div className="space-y-2">
-                        <Label>Title</Label>
-                        <Input
-                          value={contestForm.title}
-                          onChange={(event) => setContestForm((current) => ({ ...current, title: event.target.value }))}
-                          placeholder="Contest title"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label>Description</Label>
-                        <Textarea
-                          value={contestForm.description}
-                          onChange={(event) =>
-                            setContestForm((current) => ({ ...current, description: event.target.value }))
-                          }
-                          placeholder="Contest description"
-                        />
-                      </div>
-                      <div className="grid gap-4 md:grid-cols-2">
-                        <div className="space-y-2">
-                          <Label>Start Date</Label>
-                          <Input
-                            type="date"
-                            value={contestForm.startDate}
-                            onChange={(event) =>
-                              setContestForm((current) => ({ ...current, startDate: event.target.value }))
-                            }
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <Label>End Date</Label>
-                          <Input
-                            type="date"
-                            value={contestForm.endDate}
-                            onChange={(event) =>
-                              setContestForm((current) => ({ ...current, endDate: event.target.value }))
-                            }
-                          />
-                        </div>
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label>Included Tests</Label>
-                        <ScrollArea className="h-52 rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4">
-                          <div className="space-y-3">
-                            {tests.length === 0 ? (
-                              <p className="text-sm text-slate-500">Create tests first to attach them to a contest.</p>
-                            ) : (
-                              tests.map((test) => (
-                                <label key={test.id} className="flex items-start gap-3 rounded-xl bg-white p-3">
-                                  <input
-                                    type="checkbox"
-                                    checked={contestForm.selectedTests.includes(test.id)}
-                                    onChange={() => toggleContestTest(test.id)}
-                                    className="mt-1 h-4 w-4 rounded border-slate-300"
-                                  />
-                                  <div className="min-w-0">
-                                    <p className="font-medium text-slate-900">{test.title}</p>
-                                    <p className="text-xs text-slate-500">
-                                      {test.company || "General"} {test.duration ? `• ${test.duration} min` : ""}
-                                    </p>
-                                  </div>
-                                </label>
-                              ))
-                            )}
-                          </div>
-                        </ScrollArea>
-                      </div>
-
-                      <Button onClick={handleCreateContest} className="w-full">
-                        Create Contest
-                      </Button>
-                    </div>
-                  </DialogContent>
-                </Dialog>
-              </div>
-
-              {filteredContests.length === 0 ? (
-                <EmptyState title="No contests found" description="Create a contest or adjust your search." />
-              ) : (
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  {filteredContests.map((contest) => (
-                    <Card key={contest.id} className="hover-rise">
-                      <CardHeader>
-                        <div className="flex items-center gap-2">
-                          <Trophy className="h-5 w-5 text-yellow-500" />
-                          <CardTitle>{contest.title}</CardTitle>
-                        </div>
-                        <CardDescription>{contest.description}</CardDescription>
-                      </CardHeader>
-                      <CardContent className="flex flex-wrap items-center gap-4 text-sm text-slate-600">
-                        <div className="flex items-center gap-1">
-                          <Calendar className="h-4 w-4" />
-                          {new Date(contest.startDate).toLocaleDateString()} - {new Date(contest.endDate).toLocaleDateString()}
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <Users className="h-4 w-4" />
-                          {contest.participants?.length ?? 0} participants
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              )}
-            </TabsContent>
-
-            <TabsContent value="results" className="space-y-6">
-              <div className="space-y-1">
-                <h2 className="text-xl font-semibold">Student Results</h2>
-                <p className="text-sm text-slate-600">
-                  Test-wise attempts and scores. Click any student to open their profile.
-                </p>
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <Badge variant="secondary">{students.length} students</Badge>
-                  <Badge variant="secondary">{tests.length} tests</Badge>
-                  <Badge variant="outline">{allTestResults.length} total attempts</Badge>
-                </div>
-              </div>
-
-              <Card className="glass-panel border border-white/60">
-                <CardHeader>
-                  <CardTitle>Test-wise Performance</CardTitle>
-                  <CardDescription>
-                    Expand a test to see who attempted it, who is pending, and individual scores.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  {filteredResultTests.length === 0 ? (
-                    <EmptyState title="No tests match your search" description="Try a different keyword." />
-                  ) : (
-                    <Accordion type="multiple" className="w-full">
-                      {filteredResultTests.map((test) => {
-                        const attempts = allTestResults
-                          .filter((result) => result.testId === test.id)
-                          .slice()
-                          .sort((a, b) => new Date(b.completedAt) - new Date(a.completedAt));
-                        const attemptedStudentIds = new Set(attempts.map((result) => result.userId));
-                        const pendingStudents = students
-                          .filter((student) => !attemptedStudentIds.has(student.id))
-                          .slice()
-                          .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
-                        const averagePercent =
-                          attempts.length > 0
-                            ? Math.round(
-                                attempts.reduce((total, result) => total + scorePercent(result), 0) / attempts.length,
-                              )
-                            : 0;
-
-                        return (
-                          <AccordionItem key={test.id} value={String(test.id)} className="border-slate-200/70">
-                            <AccordionTrigger className="hover:no-underline">
-                              <div className="flex w-full items-start justify-between gap-4">
-                                <div className="min-w-0">
-                                  <p className="truncate font-semibold text-slate-950">{test.title}</p>
-                                  <p className="truncate text-xs text-slate-600 md:max-w-[44rem]">
-                                    {test.description || "No description provided."}
-                                  </p>
-                                  <div className="flex flex-wrap items-center gap-2 pt-2">
-                                    {test.company ? <Badge variant="secondary">{test.company}</Badge> : null}
-                                    {test.type ? <Badge variant="outline">{test.type}</Badge> : null}
-                                    {test.duration ? <Badge variant="outline">{test.duration} min</Badge> : null}
-                                  </div>
-                                </div>
-                                <div className="flex shrink-0 flex-col items-end gap-2">
-                                  <div className="flex flex-wrap items-center justify-end gap-2">
-                                    <Badge variant="outline" className="border-slate-200 bg-white/70 text-slate-700">
-                                      {attempts.length} attempted
-                                    </Badge>
-                                    <Badge variant="outline" className="border-slate-200 bg-white/70 text-slate-700">
-                                      {pendingStudents.length} pending
-                                    </Badge>
-                                    <Badge variant="outline" className={scoreTone(averagePercent)}>
-                                      Avg {averagePercent}%
-                                    </Badge>
-                                  </div>
-                                  <p className="text-xs text-slate-500">
-                                    {attempts.length > 0 ? "Latest attempt shown first" : "No attempts yet"}
-                                  </p>
-                                </div>
-                              </div>
-                            </AccordionTrigger>
-                            <AccordionContent className="pt-2">
-                              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                                <Card className="bg-white/80 shadow-none">
-                                  <CardHeader className="pb-3">
-                                    <CardTitle className="text-lg">Attempted ({attempts.length})</CardTitle>
-                                    <CardDescription>Students who submitted this test.</CardDescription>
-                                  </CardHeader>
-                                  <CardContent>
-                                    {attempts.length === 0 ? (
-                                      <EmptyState
-                                        title="No students have taken this test yet"
-                                        description="Attempts will appear here after submissions."
-                                      />
-                                    ) : (
-                                      <div className="overflow-hidden rounded-xl border border-slate-200/70 bg-white/70">
-                                        <ScrollArea className="h-[340px]">
-                                          <Table>
-                                            <TableHeader>
-                                              <TableRow className="bg-slate-50/70">
-                                                <TableHead>Student</TableHead>
-                                                <TableHead>Score</TableHead>
-                                                <TableHead>Completed</TableHead>
-                                              </TableRow>
-                                            </TableHeader>
-                                            <TableBody>
-                                              {attempts.map((attempt) => {
-                                                const student = allUsers.find((entry) => entry.id === attempt.userId);
-                                                const percent = scorePercent(attempt);
-                                                return (
-                                                  <TableRow key={attempt.id}>
-                                                    <TableCell>
-                                                      <div className="flex items-center gap-3">
-                                                        <Avatar className="h-9 w-9">
-                                                          <AvatarFallback className="bg-slate-100 text-xs font-semibold text-slate-700">
-                                                            {initials(student?.name)}
-                                                          </AvatarFallback>
-                                                        </Avatar>
-                                                        <div className="min-w-0">
-                                                          <Button
-                                                            variant="link"
-                                                            size="sm"
-                                                            onClick={() => setSelectedStudent(student)}
-                                                            className="h-auto p-0 font-semibold text-slate-900"
-                                                          >
-                                                            {student?.name || "Unknown"}
-                                                          </Button>
-                                                          <p className="truncate text-xs text-slate-600">
-                                                            {student?.email || "-"}
-                                                          </p>
-                                                        </div>
-                                                      </div>
-                                                    </TableCell>
-                                                    <TableCell>
-                                                      <div className="flex items-center gap-2">
-                                                        <span className="font-semibold text-slate-900">
-                                                          {attempt.score}/{attempt.totalQuestions}
-                                                        </span>
-                                                        <Badge variant="outline" className={scoreTone(percent)}>
-                                                          {percent}%
-                                                        </Badge>
-                                                      </div>
-                                                    </TableCell>
-                                                    <TableCell className="text-slate-600">
-                                                      {new Date(attempt.completedAt).toLocaleDateString()}
-                                                    </TableCell>
-                                                  </TableRow>
-                                                );
-                                              })}
-                                            </TableBody>
-                                          </Table>
-                                        </ScrollArea>
-                                      </div>
-                                    )}
-                                  </CardContent>
-                                </Card>
-
-                                <Card className="bg-white/80 shadow-none">
-                                  <CardHeader className="pb-3">
-                                    <CardTitle className="text-lg">Pending ({pendingStudents.length})</CardTitle>
-                                    <CardDescription>Students who have not attempted this test yet.</CardDescription>
-                                  </CardHeader>
-                                  <CardContent>
-                                    {pendingStudents.length === 0 ? (
-                                      <EmptyState
-                                        title="All students have taken this test"
-                                        description="There are no pending attempts for this test."
-                                      />
-                                    ) : (
-                                      <div className="overflow-hidden rounded-xl border border-slate-200/70 bg-white/70">
-                                        <ScrollArea className="h-[340px]">
-                                          <Table>
-                                            <TableHeader>
-                                              <TableRow className="bg-slate-50/70">
-                                                <TableHead>Student</TableHead>
-                                                <TableHead>Status</TableHead>
-                                              </TableRow>
-                                            </TableHeader>
-                                            <TableBody>
-                                              {pendingStudents.map((student) => (
-                                                <TableRow key={student.id}>
-                                                  <TableCell>
-                                                    <div className="flex items-center gap-3">
-                                                      <Avatar className="h-9 w-9">
-                                                        <AvatarFallback className="bg-slate-100 text-xs font-semibold text-slate-700">
-                                                          {initials(student.name)}
-                                                        </AvatarFallback>
-                                                      </Avatar>
-                                                      <div className="min-w-0">
-                                                        <Button
-                                                          variant="link"
-                                                          size="sm"
-                                                          onClick={() => setSelectedStudent(student)}
-                                                          className="h-auto p-0 font-semibold text-slate-900"
-                                                        >
-                                                          {student.name}
-                                                        </Button>
-                                                        <p className="truncate text-xs text-slate-600">{student.email}</p>
-                                                      </div>
-                                                    </div>
-                                                  </TableCell>
-                                                  <TableCell>
-                                                    <Badge
-                                                      variant="outline"
-                                                      className="border-rose-200/80 bg-rose-50 text-rose-700"
-                                                    >
-                                                      Not Taken
-                                                    </Badge>
-                                                  </TableCell>
-                                                </TableRow>
-                                              ))}
-                                            </TableBody>
-                                          </Table>
-                                        </ScrollArea>
-                                      </div>
-                                    )}
-                                  </CardContent>
-                                </Card>
-                              </div>
-                            </AccordionContent>
-                          </AccordionItem>
-                        );
-                      })}
-                    </Accordion>
-                  )}
-                </CardContent>
-              </Card>
-            </TabsContent>
-          </Tabs>
+              <StudentResultManagement
+                filteredResultTests={filteredResultTests}
+                allTestResults={allTestResults}
+                students={students}
+                allUsers={allUsers}
+                tests={tests}
+                setSelectedStudent={setSelectedStudent}
+                scorePercent={scorePercent}
+                scoreTone={scoreTone}
+                initials={initials}
+              />
+            </Tabs>
+          )}
         </main>
       </div>
 

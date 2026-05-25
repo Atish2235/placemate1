@@ -24,6 +24,15 @@ export async function createMaterial({ title, company, type, url, description })
   return String(result.insertId);
 }
 
+export async function findMaterialById(id) {
+  const rows = await query(
+    "SELECT id, url FROM study_materials WHERE id = ? LIMIT 1",
+    [id],
+  );
+  if (!rows.length) return null;
+  return { id: String(rows[0].id), url: rows[0].url };
+}
+
 export async function deleteMaterial(id) {
   await query("DELETE FROM study_materials WHERE id = ?", [id]);
 }
